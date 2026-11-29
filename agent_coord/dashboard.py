@@ -9,7 +9,8 @@ import shutil
 import subprocess
 import sys
 
-from agent_coord import config, dashboard_data, dashboard_nav, dashboard_pages, dashboard_view, service
+from agent_coord import (config, dashboard_chrome, dashboard_data, dashboard_nav, dashboard_pages, dashboard_view,
+                         service)
 from agent_coord.i18n import t
 
 LINUX_TERMINALS = (("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("konsole", "-e"),
@@ -67,13 +68,27 @@ def key_name(key, curses):
     """A curses key as the name dashboard_nav.Nav understands, or None."""
     names = {27: "esc", 10: "enter", 13: "enter", curses.KEY_ENTER: "enter", curses.KEY_UP: "up",
              curses.KEY_DOWN: "down", curses.KEY_PPAGE: "pgup", curses.KEY_NPAGE: "pgdn", curses.KEY_LEFT: "back",
-             curses.KEY_BACKSPACE: "back", 127: "back", 8: "back"}
+             curses.KEY_BACKSPACE: "back", 127: "back", 8: "back", 9: "tab",
+             getattr(curses, "KEY_BTAB", -2): "btab"}
     if key in names:
         return names[key]
     if 0 <= key < 256:
         ch = chr(key).lower()
-        return {"j": "down", "k": "up"}.get(ch, ch if ch in "1234qrt" else None)
+        return {"j": "down", "k": "up"}.get(ch, ch if ch in "01234qrt?" else None)
     return None
+
+
+def draw(scr, y, line, width, styles):
+    """One line: a Styled one part by part, each in its style; any other in the style of its kind."""
+    if isinstance(line, dashboard_chrome.Styled):
+        x = 0
+        for text, style in line.parts:
+            if x >= width:
+                break
+            scr.addnstr(y, x, text, width - x, styles.get(style, 0))
+            x += len(text)
+        return
+    scr.addnstr(y, 0, line, width, styles.get(type(line), 0))
 
 
 def interactive(interval):
@@ -85,19 +100,20 @@ def interactive(interval):
     def run(scr):
         curses.curs_set(0)
         scr.timeout(200)
-        heading = curses.A_BOLD
+        heading, key = curses.A_BOLD, curses.A_REVERSE | curses.A_BOLD
         if curses.has_colors():
             curses.start_color()
             curses.use_default_colors()
             curses.init_pair(1, curses.COLOR_CYAN, -1)
             heading |= curses.color_pair(1)
-        style = {dashboard_view.Heading: heading, dashboard_pages.Selected: curses.A_REVERSE}
+        styles = {dashboard_view.Heading: heading, dashboard_pages.Selected: curses.A_REVERSE,
+                  "head": heading, "key": key, "tab_on": key, "tab": curses.A_DIM, "dim": curses.A_DIM, "plain": 0}
         snap, waited = watch.tick(), 0
         while True:
             h, w = scr.getmaxyx()
             scr.erase()
             for y, line in enumerate(nav.view(snap, w - 1, h)[:h]):
-                scr.addnstr(y, 0, line, w - 1, style.get(type(line), 0))
+                draw(scr, y, line, w - 1, styles)
             scr.refresh()
             key = scr.getch()
             action = nav.handle(key_name(key, curses), snap, h) if key != -1 else None

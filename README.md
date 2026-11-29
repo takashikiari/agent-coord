@@ -266,11 +266,14 @@ which wakes it if idle), a machine (`desktop`) or `all`. `set-status` accepts `w
 
 ### Watching the hub: `dashboard`
 
-`agent-coord dashboard` is a live view of the hub in your terminal, refreshed every few seconds, in pages. Under
-a header with the hub and each peer's last sync:
+`agent-coord dashboard` is a live view of the hub in your terminal, refreshed every few seconds, in pages. You
+never have to remember a key: a tab bar at the top shows every page with its key and highlights the one you are
+on, and a key bar at the bottom lists what you can press on that page (keys drawn as buttons, wrapped onto a
+second line in a narrow window rather than cut). `?` opens a page with every key.
 
-- **Overview** (where it starts): a summary only — sessions per status, active alerts, open todos and in how
-  many projects, recent messages, and the latest activity.
+- **0 Overview** (where it starts): a menu of the other pages, each with its key and a one-line summary —
+  sessions per status, open todos and in how many projects, alerts, recent messages — plus the latest activity.
+  Pick a page with its number, or with ↑/↓ and Enter.
 - **1 Sessions**: every session with its status, task and age; ↑/↓ select, Enter shows one session's details
   (status, task, last action, project and its open todos, folder, model, start time).
 - **2 Todos**: the projects with open todos and how many each has; Enter shows that project's todos. `t`
@@ -278,8 +281,8 @@ a header with the hub and each peer's last sync:
 - **3 Alerts**: the active alerts and the recent ones.
 - **4 Messages**: the latest messages between sessions.
 
-`Esc` goes back to the overview from any page, `←` (or Backspace) from a detail page back to its list, `r`
-refreshes now and `q` quits. It raises the same alerts as the supervisor below (a session lost, at its usage
+`0` or `Esc` goes back to the overview from any page, `1`-`4` jump to a page, `Tab` / `Shift-Tab` to the next or
+previous one, `←` (or Backspace) from a detail page back to its list, `r` refreshes now and `q` quits. It raises the same alerts as the supervisor below (a session lost, at its usage
 limit or waiting for a task too long; the hub unreachable), computed by the view itself, so it needs neither
 Telegram nor a running supervisor. `--once` prints everything as a single page instead (with `--all-todos`, the
 todos of every project).

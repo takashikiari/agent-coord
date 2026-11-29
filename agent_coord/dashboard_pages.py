@@ -4,11 +4,9 @@ import time
 
 from agent_coord import chat
 from agent_coord.commands import humanize_age
+from agent_coord.dashboard_chrome import TAB_TEXT, status_label
 from agent_coord.dashboard_view import STATUS_MARK, Heading, alerts_lines, messages_lines, todo_lines
 from agent_coord.i18n import t
-
-STATUSES = ("working", "standby", "waiting-task", "usage-limit", "offline")
-
 
 class Selected(str):
     """The selected row of a list (drawn in reverse video, and marked with ▶)."""
@@ -35,27 +33,39 @@ def projects(snap, show_all):
     return sorted(keys, key=lambda k: (not todos[k]["active"], k))
 
 
-def overview(snap):
+def _row(i, sel, key, title, summary):
+    line = f"{'▶' if i == sel else ' '} {key}  {title:<10} {summary}"
+    return Selected(line) if i == sel else line
+
+
+def overview(snap, sel=0):
+    """A menu of the pages, each with its key and a one-line summary; then the latest activity."""
     rows = snap.get("sessions", [])
-    counts = {s: 0 for s in STATUSES}
+    counts = {}
     for r in rows:
-        counts[r.get("effective_status", "offline")] = counts.get(r.get("effective_status", "offline"), 0) + 1
+        status = r.get("effective_status", "offline")
+        counts[status] = counts.get(status, 0) + 1
+    by_status = "  ".join(f"{STATUS_MARK.get(st, '?')} {n} {status_label(st)}" for st, n in counts.items() if n)
     todos = snap.get("todos", {})
     with_todos = [k for k, v in todos.items() if v["todos"]]
-    active = [k for k in with_todos if todos[k]["active"]]
-    lines = [Heading(t("pg.overview"))]
-    lines.append("  " + t("pg.ov_sessions", n=len(rows)) + "  " +
-                 "  ".join(f"{STATUS_MARK[s]} {s} {counts[s]}" for s in STATUSES))
-    lines.append("  " + t("pg.ov_alerts", n=len(snap.get("active", [])), log=len(snap.get("log", []))))
-    lines.append("  " + t("pg.ov_todos", projects=len(with_todos), active=len(active),
-                          n=sum(len(todos[k]["todos"]) for k in with_todos)))
-    lines.append("  " + t("pg.ov_messages", n=len(snap.get("messages", []))))
+    in_use = sum(len(todos[k]["todos"]) for k in with_todos if todos[k]["active"])
+    active, log = len(snap.get("active", [])), len(snap.get("log", []))
+    msgs = snap.get("messages", [])
+    summaries = [
+        t("ov.sessions", n=len(rows)) + (f" · {by_status}" if by_status else ""),
+        t("ov.todos", n=sum(len(todos[k]["todos"]) for k in with_todos), projects=len(with_todos), in_use=in_use),
+        t("ov.alerts", n=active, log=log) if active or log else t("ov.no_alerts"),
+        t("ov.messages", n=len(msgs)),
+    ]
+    lines = [Heading(t("pg.overview")), ""]
+    for i, (key, name) in enumerate((("1", "sessions"), ("2", "todos"), ("3", "alerts"), ("4", "messages"))):
+        lines.append(_row(i, sel, key, t(TAB_TEXT[name]), summaries[i]))
     latest = max(rows, key=_activity, default=None)  # real activity, not heartbeats
     if latest:
         age = humanize_age(max(0.0, (snap.get("now") or 0) - _activity(latest)))
         action = chat._safe(latest.get("last_action") or latest.get("task") or "-")
-        lines.append("  " + t("pg.ov_latest", who=chat._safe(latest.get("identity")), age=age, action=action))
-    return lines + ["", t("pg.menu")]
+        lines += ["", "  " + t("pg.ov_latest", who=chat._safe(latest.get("identity")), age=age, action=action)]
+    return lines
 
 
 def sessions(snap, sel):
@@ -65,8 +75,8 @@ def sessions(snap, sel):
         return lines + ["  " + t("pg.empty")]
     for i, r in enumerate(rows):
         status = r.get("effective_status", "offline")
-        line = (f"{'▶' if i == sel else ' '} {STATUS_MARK.get(status, '?')} {chat._safe(r.get('identity'))}  {status}"
-                f"  · {humanize_age(r.get('age') or 0)}  · {chat._safe(r.get('task') or '-')}")
+        line = (f"{'▶' if i == sel else ' '} {STATUS_MARK.get(status, '?')} {chat._safe(r.get('identity'))}"
+                f"  {status_label(status)}  · {humanize_age(r.get('age') or 0)}  · {chat._safe(r.get('task') or '-')}")
         lines.append(Selected(line) if i == sel else line)
     return lines
 
@@ -78,7 +88,7 @@ def session_detail(snap, ident):
     key = row.get("project_key") or ""
     n = len(snap.get("todos", {}).get(key, {}).get("todos", [])) if key else 0
     fields = [
-        ("pg.f_status", f"{row.get('effective_status')} ({row.get('effective_reason') or '-'})"),
+        ("pg.f_status", f"{status_label(row.get('effective_status'))} ({row.get('effective_reason') or '-'})"),
         ("pg.f_seen", f"{humanize_age(row.get('age') or 0)}"),
         ("pg.f_task", row.get("task") or "-"),
         ("pg.f_action", row.get("last_action") or "-"),
