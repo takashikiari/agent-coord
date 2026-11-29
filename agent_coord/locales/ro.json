@@ -127,7 +127,7 @@
  "dash.sessions": "Sesiuni ({n})",
  "dash.alerts": "Alerte ({n} active)",
  "dash.messages": "Ultimele mesaje ({n})",
- "dash.keys": "q ieșire · ↑/↓ PgUp/PgDn derulare · r reîmprospătare",
+ "dash.keys": "q ieșire · ↑/↓ PgUp/PgDn derulare · t todo-urile tuturor proiectelor · r reîmprospătare",
  "dash.window_opened": "agent-coord: dashboard-ul e deschis într-o fereastră nouă de terminal",
  "dash.no_window": "agent-coord: nu pot deschide aici o fereastră de terminal (fără sesiune grafică, tmux sau Terminal pe macOS); rulează-l tu într-un terminal: {cmd}",
  "cond.lost": "și-a pierdut legătura",
@@ -135,5 +135,9 @@
  "cond.waiting": "așteaptă un task de prea mult timp",
  "cond.hub_down": "hub-ul nu răspunde",
  "cond.other": "{cond}",
- "sup.no_desktop": "agent-coord: alerts_via = \"desktop\" are nevoie de un notificator pe mașina asta (notify-send pe Linux: de ex. `sudo apt install libnotify-bin`; osascript pe macOS)"
+ "sup.no_desktop": "agent-coord: alerts_via = \"desktop\" are nevoie de un notificator pe mașina asta (notify-send pe Linux: de ex. `sudo apt install libnotify-bin`; osascript pe macOS)",
+ "dash.todos": "Todo-uri deschise în proiectele folosite acum ({n}) · t: toate proiectele",
+ "dash.todos_all": "Todo-uri deschise în toate proiectele ({n}) · t: doar proiectele folosite acum",
+ "dash.todos_no_session": "nicio sesiune activă",
+ "dash.todos_hidden": "+{n} în proiecte fără sesiune activă (t le arată)"
 }

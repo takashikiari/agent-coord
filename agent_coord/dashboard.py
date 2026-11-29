@@ -54,8 +54,9 @@ def _watch():
     return dashboard_data.Watch(config.connect, url, dashboard_data.peers_or_empty(), dashboard_data.rules_cfg())
 
 
-def once(out=print):
-    for line in dashboard_view.render(_watch().tick(), width=shutil.get_terminal_size((100, 40)).columns, height=10**6):
+def once(out=print, show_all=False):
+    width = shutil.get_terminal_size((100, 40)).columns
+    for line in dashboard_view.render(_watch().tick(), width=width, height=10**6, show_all=show_all):
         out(line)
     return 0
 
@@ -68,17 +69,19 @@ def interactive(interval):
     def run(scr):
         curses.curs_set(0)
         scr.timeout(200)
-        offset, snap, waited = 0, watch.tick(), 0
+        offset, snap, waited, show_all = 0, watch.tick(), 0, False
         while True:
             h, w = scr.getmaxyx()
             scr.erase()
-            for y, line in enumerate(dashboard_view.render(snap, w - 1, h, offset)[:h]):
+            for y, line in enumerate(dashboard_view.render(snap, w - 1, h, offset, show_all)[:h]):
                 scr.addnstr(y, 0, line, w - 1)
             scr.refresh()
             key = scr.getch()
             if key in (ord("q"), ord("Q"), 27):
                 return
-            if key in (curses.KEY_DOWN, ord("j")):
+            if key in (ord("t"), ord("T")):
+                show_all = not show_all
+            elif key in (curses.KEY_DOWN, ord("j")):
                 offset += 1
             elif key in (curses.KEY_UP, ord("k")):
                 offset = max(0, offset - 1)
@@ -100,7 +103,7 @@ def cmd_dashboard(args, _c):
     if args.window:
         return open_window(args.interval)
     if args.once or not sys.stdout.isatty():
-        return once()
+        return once(show_all=args.all_todos)
     return interactive(args.interval)
 
 
@@ -108,5 +111,6 @@ def register(sub):
     p = sub.add_parser("dashboard", help="live view of the hub: sessions, peers, alerts, messages")
     p.add_argument("--once", action="store_true", help="print one snapshot and exit")
     p.add_argument("--window", action="store_true", help="open the view in a new terminal window")
+    p.add_argument("--all-todos", action="store_true", help="--once: the todos of every project, not only active ones")
     p.add_argument("--interval", type=float, default=3.0, help="seconds between refreshes (default 3)")
     p.set_defaults(func=cmd_dashboard, own_hubs=True)

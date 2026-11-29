@@ -1,8 +1,9 @@
 """What `agent-coord dashboard` shows: one snapshot of the hub, plus the supervisor's alert rules kept across
 snapshots (Watch), so the view raises the same alerts as the supervisor without Telegram or a supervisor."""
+import os
 import time
 
-from agent_coord import config, sessions, sync_status
+from agent_coord import config, identity, journal, project, sessions, sync_status
 from agent_coord.resp import HubUnavailable, RedisError
 from agent_coord.streams import parse_entries
 from agent_coord.supervisor import rules
@@ -10,6 +11,7 @@ from agent_coord.urls import safe_url
 
 MESSAGES = 8      # newest chat messages shown
 ALERT_LOG = 6     # newest alerts kept in the log
+TODO_PREFIX = "ac:todos:"
 
 
 def _num(value):
@@ -33,11 +35,48 @@ def recent_messages(c, count=MESSAGES):
     return list(reversed(parse_entries(c.call("XREVRANGE", "ac:chat", "+", "-", "COUNT", count) or [])))
 
 
+def todo_projects(c):
+    """Every project key that has a todo list on this hub."""
+    keys, cursor = set(), "0"
+    while True:
+        cursor, batch = c.call("SCAN", cursor, "MATCH", TODO_PREFIX + "*", "COUNT", 500)
+        keys.update(k[len(TODO_PREFIX):] for k in batch or [])
+        if str(cursor) == "0":
+            return sorted(keys)
+
+
+def _local_key(row):
+    """A session registered before sessions kept their project key: its key from its folder, when the session
+    runs on this machine (another machine's folder means nothing here)."""
+    cwd = row.get("cwd") or ""
+    if not cwd or row.get("machine") != identity.local_host() or not os.path.isdir(cwd):
+        return ""
+    return project.project_key(cwd)
+
+
+def open_todos(c, rows):
+    """{project key: {"sessions": [identities working on it now], "todos": [open items, newest first]}} for every
+    project with open todos; "active" marks the projects one of the listed sessions works on."""
+    out = {}
+    for key in todo_projects(c):
+        items = journal.open_todos(c, key)
+        if items:
+            out[key] = {"sessions": [], "todos": items, "active": False}
+    for r in rows:
+        key = r.get("project_key") or _local_key(r)
+        if key and r.get("effective_status") != "offline":
+            entry = out.setdefault(key, {"sessions": [], "todos": [], "active": False})
+            entry["sessions"].append(r.get("identity", ""))
+            entry["active"] = True
+    return out
+
+
 def snapshot(c, now, peers):
     """Everything on screen at `now`; raises HubUnavailable/RedisError when the hub can't be read."""
     c.call("PING")
-    return {"hub_ok": True, "error": "", "sessions": sessions.list_sessions(c, now=now),
-            "peers": peers_state(c, peers), "messages": recent_messages(c), "now": now}
+    rows = sessions.list_sessions(c, now=now)
+    return {"hub_ok": True, "error": "", "sessions": rows, "peers": peers_state(c, peers),
+            "messages": recent_messages(c), "todos": open_todos(c, rows), "now": now}
 
 
 class Watch:
@@ -59,7 +98,7 @@ class Watch:
                 self.c.close()
             self.c = None
             return {"hub_ok": False, "error": f"{type(e).__name__}: {e}", "sessions": [], "peers": [],
-                    "messages": [], "now": now}
+                    "messages": [], "todos": {}, "now": now}
 
     def tick(self):
         now = self.clock()

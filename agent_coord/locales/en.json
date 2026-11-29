@@ -157,7 +157,7 @@
  "dash.sessions": "Sessions ({n})",
  "dash.alerts": "Alerts ({n} active)",
  "dash.messages": "Latest messages ({n})",
- "dash.keys": "q quit · ↑/↓ PgUp/PgDn scroll · r refresh",
+ "dash.keys": "q quit · ↑/↓ PgUp/PgDn scroll · t todos of all projects · r refresh",
  "dash.window_opened": "agent-coord: the dashboard is open in a new terminal window",
  "dash.no_window": "agent-coord: no way to open a terminal window here (no desktop session, tmux or macOS Terminal); run it in a terminal yourself: {cmd}",
  "cond.lost": "lost its connection",
@@ -165,5 +165,9 @@
  "cond.waiting": "waiting for a task too long",
  "cond.hub_down": "the hub is unreachable",
  "cond.other": "{cond}",
- "sup.no_desktop": "agent-coord: alerts_via = \"desktop\" needs a notifier on this machine (notify-send on Linux: e.g. `sudo apt install libnotify-bin`; osascript on macOS)"
+ "sup.no_desktop": "agent-coord: alerts_via = \"desktop\" needs a notifier on this machine (notify-send on Linux: e.g. `sudo apt install libnotify-bin`; osascript on macOS)",
+ "dash.todos": "Open todos of the projects in use ({n}) · t: all projects",
+ "dash.todos_all": "Open todos of all projects ({n}) · t: only the projects in use",
+ "dash.todos_no_session": "no active session",
+ "dash.todos_hidden": "+{n} in projects without an active session (t shows them)"
 }

@@ -251,7 +251,7 @@ agent-coord todo add "text" | todo done T4 | todo list [--all]
 agent-coord project-key [--cwd PATH]
 agent-coord sync [--once] [--peer HOST]...
 agent-coord service install | service uninstall [--supervisor]
-agent-coord dashboard [--once] [--window] [--interval SECONDS]
+agent-coord dashboard [--once [--all-todos]] [--window] [--interval SECONDS]
 agent-coord sync-serve
 agent-coord export --from URL [--to DIR]
 agent-coord import --from URL --to URL [--backup-dir DIR]
@@ -267,11 +267,17 @@ which wakes it if idle), a machine (`desktop`) or `all`. `set-status` accepts `w
 ### Watching the hub: `dashboard`
 
 `agent-coord dashboard` is a live view of the hub in your terminal, refreshed every few seconds: the hub and
-each peer's last sync, every session with its status, task and last action, the alerts, and the latest messages
-between sessions. `q` quits, the arrow keys and PgUp/PgDn scroll, `r` refreshes now. It raises the same alerts
-as the supervisor below (a session lost, at its usage limit or waiting for a task too long; the hub
-unreachable), computed by the view itself, so it needs neither Telegram nor a running supervisor.
-`--once` prints a single snapshot.
+each peer's last sync, every session with its status, task and last action, the alerts, the open todos, and the
+latest messages between sessions. `q` quits, the arrow keys and PgUp/PgDn scroll, `t` switches the todos between
+the projects in use and all projects, `r` refreshes now. It raises the same alerts as the supervisor below (a
+session lost, at its usage limit or waiting for a task too long; the hub unreachable), computed by the view
+itself, so it needs neither Telegram nor a running supervisor. `--once` prints a single snapshot (with
+`--all-todos`, the todos of every project).
+
+Todos belong to a project, not to a session: every session working in the same repository shares one list, and
+`T40` is that project's T40. So the view groups them by project, each with the sessions working on it now and,
+for every open todo, its id, text, who wrote it and how long ago. When a session says "do T40", the view shows
+what T40 is without interrupting the session.
 
 From a Claude Code session, the `/coord-dashboard` command opens it in a new terminal window next to the
 session (a tmux pane when you work in tmux, else your desktop's terminal on Linux, Terminal.app on macOS);

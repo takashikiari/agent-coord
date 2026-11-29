@@ -62,16 +62,37 @@ def _alerts(snap):
     return lines
 
 
+def _todos(snap, show_all):
+    projects = snap.get("todos", {})
+    shown = {k: v for k, v in projects.items() if (show_all or v["active"]) and v["todos"]}
+    hidden = sum(len(v["todos"]) for k, v in projects.items() if k not in shown)
+    lines = [t("dash.todos_all" if show_all else "dash.todos", n=sum(len(v["todos"]) for v in shown.values()))]
+    now = snap.get("now") or 0
+    for key in sorted(shown, key=lambda k: (not shown[k]["active"], k)):
+        entry = shown[key]
+        who = ", ".join(chat._safe(s) for s in entry["sessions"]) or t("dash.todos_no_session")
+        lines.append(f"  {chat._safe(key)}  — {who}")
+        for item in entry["todos"]:
+            age = humanize_age(max(0.0, now - float(item.get("ts") or now)))
+            lines.append(f"    {chat._safe(item['id'])}  {chat._safe(item.get('text'))}  "
+                         f"({chat._safe(item.get('by') or '?')}, {age})")
+    if hidden and not show_all:
+        lines.append("  " + t("dash.todos_hidden", n=hidden))
+    return lines
+
+
 def _messages(snap):
     msgs = snap.get("messages", [])
     return [t("dash.messages", n=len(msgs))] + ["  " + chat.format_msg(m) for m in msgs]
 
 
-def render(snap, width=100, height=40, offset=0):
-    """All lines of the view, clipped to `width`; the body scrolls by `offset` under a fixed header and footer."""
+def render(snap, width=100, height=40, offset=0, show_all=False):
+    """All lines of the view, clipped to `width`; the body scrolls by `offset` under a fixed header and footer.
+    show_all: the todos of every project, not only those a session works on now."""
     width = max(20, width)
     head = _header(snap) + [""]
-    body = _sessions(snap) + [""] + _alerts(snap) + [""] + _messages(snap)
+    body = (_sessions(snap) + [""] + _alerts(snap) + [""] + _todos(snap, show_all) + [""]
+            + _messages(snap))
     foot = ["", t("dash.keys")]
     room = max(1, height - len(head) - len(foot))
     offset = max(0, min(offset, max(0, len(body) - room)))

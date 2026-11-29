@@ -1,7 +1,7 @@
 """Session registry with heartbeat-derived effective status."""
 import time
 
-from agent_coord import chat, config, events
+from agent_coord import chat, config, events, project
 
 SESSIONS_ZSET = "ac:sessions"
 STATUSES = ("working", "standby", "waiting-task", "usage-limit", "offline")
@@ -39,11 +39,14 @@ def _touch(c, identity, now, **fields):
     c.call("ZADD", SESSIONS_ZSET, now, identity)
 
 
-def register(c, ident, cwd, pid=None, model="", account="", now=None):
+def register(c, ident, cwd, pid=None, model="", account="", now=None, project_key=None):
+    """project_key: the project's journal key (todos, stage); computed from cwd unless given."""
     now = _now(now)
+    if project_key is None:
+        project_key = project.project_key(cwd) if cwd else ""
     _touch(
         c, ident.full, now,
-        machine=ident.machine, project=ident.project, sid=ident.sid, cwd=cwd,
+        machine=ident.machine, project=ident.project, sid=ident.sid, cwd=cwd, project_key=project_key,
         pid=pid or "", model=model, account=account, task="",
         status="standby", status_reason="registered", started=now, last_activity=now,
     )
