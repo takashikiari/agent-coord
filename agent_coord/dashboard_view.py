@@ -6,11 +6,19 @@ from agent_coord.commands import humanize_age
 from agent_coord.i18n import t
 
 STATUS_MARK = {"working": "●", "standby": "○", "waiting-task": "◐", "usage-limit": "⏸", "offline": "✕"}
+LONG_PAGE_MESSAGES = 8  # the single long page (--once) keeps showing the newest 8
 COND = {"lost": "cond.lost", "usage": "cond.usage", "waiting": "cond.waiting", "down": "cond.hub_down"}
 
 
+class Heading(str):
+    """A line drawn as a heading (bold and coloured in the live view, bold in a terminal with --once)."""
+
+
 def _clip(line, width):
-    return line if len(line) <= width else line[: max(0, width - 1)] + "…"
+    if len(line) <= width:
+        return line
+    clipped = line[: max(0, width - 1)] + "…"
+    return clipped if type(line) is str else type(line)(clipped)  # a Heading/Selected line keeps its kind
 
 
 def _hhmm(epoch):
@@ -20,7 +28,7 @@ def _hhmm(epoch):
         return "--:--:--"
 
 
-def _header(snap):
+def header(snap):
     state = t("dash.hub_ok") if snap.get("hub_ok") else t("dash.hub_down", error=chat._safe(snap.get("error", "")))
     lines = [t("dash.title", when=_hhmm(snap.get("now")), backend=snap.get("backend", ""),
                hub=snap.get("hub", ""), state=state)]
@@ -54,7 +62,7 @@ def _sessions(snap):
     return lines
 
 
-def _alerts(snap):
+def alerts_lines(snap):
     active = snap.get("active", [])
     lines = [t("dash.alerts", n=len(active))]
     lines += [f"  ⚠ {chat._safe(who)}: {t(COND.get(cond, 'cond.other'), cond=cond)}" for who, cond in active]
@@ -68,30 +76,44 @@ def _todos(snap, show_all):
     hidden = sum(len(v["todos"]) for k, v in projects.items() if k not in shown)
     lines = [t("dash.todos_all" if show_all else "dash.todos", n=sum(len(v["todos"]) for v in shown.values()))]
     now = snap.get("now") or 0
-    for key in sorted(shown, key=lambda k: (not shown[k]["active"], k)):
+    for n, key in enumerate(sorted(shown, key=lambda k: (not shown[k]["active"], k))):
         entry = shown[key]
-        who = ", ".join(chat._safe(s) for s in entry["sessions"]) or t("dash.todos_no_session")
-        lines.append(f"  {chat._safe(key)}  — {who}")
-        for item in entry["todos"]:
-            age = humanize_age(max(0.0, now - float(item.get("ts") or now)))
-            lines.append(f"    {chat._safe(item['id'])}  {chat._safe(item.get('text'))}  "
-                         f"({chat._safe(item.get('by') or '?')}, {age})")
+        if n:
+            lines.append("")  # a blank line between projects
+        lines += todo_lines(key, entry, now)
     if hidden and not show_all:
         lines.append("  " + t("dash.todos_hidden", n=hidden))
     return lines
 
 
-def _messages(snap):
+def todo_lines(key, entry, now):
+    """One project: its heading (name, count, sessions on it now), then each open todo."""
+    who = ", ".join(chat._safe(s) for s in entry["sessions"]) or t("dash.todos_no_session")
+    lines = [Heading(f"  {chat._safe(key)} ({len(entry['todos'])})  — {who}")]
+    for item in entry["todos"]:
+        age = humanize_age(max(0.0, now - float(item.get("ts") or now)))
+        lines.append(f"    {chat._safe(item['id'])}  {chat._safe(item.get('text'))}  "
+                     f"({chat._safe(item.get('by') or '?')}, {age})")
+    return lines
+
+
+def messages_lines(snap, last=None):
+    """The newest messages (all in the snapshot, or the `last` ones)."""
     msgs = snap.get("messages", [])
+    msgs = msgs[-last:] if last else msgs
     return [t("dash.messages", n=len(msgs))] + ["  " + chat.format_msg(m) for m in msgs]
+
+
+def _messages(snap):
+    return messages_lines(snap, last=LONG_PAGE_MESSAGES)
 
 
 def render(snap, width=100, height=40, offset=0, show_all=False):
     """All lines of the view, clipped to `width`; the body scrolls by `offset` under a fixed header and footer.
     show_all: the todos of every project, not only those a session works on now."""
     width = max(20, width)
-    head = _header(snap) + [""]
-    body = (_sessions(snap) + [""] + _alerts(snap) + [""] + _todos(snap, show_all) + [""]
+    head = header(snap) + [""]
+    body = (_sessions(snap) + [""] + alerts_lines(snap) + [""] + _todos(snap, show_all) + [""]
             + _messages(snap))
     foot = ["", t("dash.keys")]
     room = max(1, height - len(head) - len(foot))

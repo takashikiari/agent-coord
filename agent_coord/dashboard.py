@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from agent_coord import config, dashboard_data, dashboard_view, service
+from agent_coord import config, dashboard_data, dashboard_nav, dashboard_pages, dashboard_view, service
 from agent_coord.i18n import t
 
 LINUX_TERMINALS = (("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("konsole", "-e"),
@@ -54,43 +54,57 @@ def _watch():
     return dashboard_data.Watch(config.connect, url, dashboard_data.peers_or_empty(), dashboard_data.rules_cfg())
 
 
-def once(out=print, show_all=False):
+def once(out=print, show_all=False, tty=None):
+    """One snapshot as text; headings are bold only when printing to a terminal (never in a file or a pipe)."""
     width = shutil.get_terminal_size((100, 40)).columns
+    tty = sys.stdout.isatty() if tty is None else tty
     for line in dashboard_view.render(_watch().tick(), width=width, height=10**6, show_all=show_all):
-        out(line)
+        out(f"\x1b[1m{line}\x1b[0m" if tty and isinstance(line, dashboard_view.Heading) else line)
     return 0
 
 
+def key_name(key, curses):
+    """A curses key as the name dashboard_nav.Nav understands, or None."""
+    names = {27: "esc", 10: "enter", 13: "enter", curses.KEY_ENTER: "enter", curses.KEY_UP: "up",
+             curses.KEY_DOWN: "down", curses.KEY_PPAGE: "pgup", curses.KEY_NPAGE: "pgdn", curses.KEY_LEFT: "back",
+             curses.KEY_BACKSPACE: "back", 127: "back", 8: "back"}
+    if key in names:
+        return names[key]
+    if 0 <= key < 256:
+        ch = chr(key).lower()
+        return {"j": "down", "k": "up"}.get(ch, ch if ch in "1234qrt" else None)
+    return None
+
+
 def interactive(interval):
+    os.environ.setdefault("ESCDELAY", "25")  # Esc without the default 1 s wait
     import curses
 
-    watch = _watch()
+    watch, nav = _watch(), dashboard_nav.Nav()
 
     def run(scr):
         curses.curs_set(0)
         scr.timeout(200)
-        offset, snap, waited, show_all = 0, watch.tick(), 0, False
+        heading = curses.A_BOLD
+        if curses.has_colors():
+            curses.start_color()
+            curses.use_default_colors()
+            curses.init_pair(1, curses.COLOR_CYAN, -1)
+            heading |= curses.color_pair(1)
+        style = {dashboard_view.Heading: heading, dashboard_pages.Selected: curses.A_REVERSE}
+        snap, waited = watch.tick(), 0
         while True:
             h, w = scr.getmaxyx()
             scr.erase()
-            for y, line in enumerate(dashboard_view.render(snap, w - 1, h, offset, show_all)[:h]):
-                scr.addnstr(y, 0, line, w - 1)
+            for y, line in enumerate(nav.view(snap, w - 1, h)[:h]):
+                scr.addnstr(y, 0, line, w - 1, style.get(type(line), 0))
             scr.refresh()
             key = scr.getch()
-            if key in (ord("q"), ord("Q"), 27):
+            action = nav.handle(key_name(key, curses), snap, h) if key != -1 else None
+            if action == "quit":
                 return
-            if key in (ord("t"), ord("T")):
-                show_all = not show_all
-            elif key in (curses.KEY_DOWN, ord("j")):
-                offset += 1
-            elif key in (curses.KEY_UP, ord("k")):
-                offset = max(0, offset - 1)
-            elif key == curses.KEY_NPAGE:
-                offset += max(1, h - 6)
-            elif key == curses.KEY_PPAGE:
-                offset = max(0, offset - max(1, h - 6))
             waited = waited + 200 if key == -1 else waited
-            if key in (ord("r"), ord("R")) or waited >= interval * 1000:
+            if action == "refresh" or waited >= interval * 1000:
                 snap, waited = watch.tick(), 0
 
     curses.wrapper(run)

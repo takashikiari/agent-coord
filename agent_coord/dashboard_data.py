@@ -9,7 +9,7 @@ from agent_coord.streams import parse_entries
 from agent_coord.supervisor import rules
 from agent_coord.urls import safe_url
 
-MESSAGES = 8      # newest chat messages shown
+MESSAGES = 30     # newest chat messages kept (the messages page; the long page shows 8)
 ALERT_LOG = 6     # newest alerts kept in the log
 TODO_PREFIX = "ac:todos:"
 
@@ -64,6 +64,7 @@ def open_todos(c, rows):
             out[key] = {"sessions": [], "todos": items, "active": False}
     for r in rows:
         key = r.get("project_key") or _local_key(r)
+        r["project_key"] = key  # in this snapshot only: the session's details show the same project
         if key and r.get("effective_status") != "offline":
             entry = out.setdefault(key, {"sessions": [], "todos": [], "active": False})
             entry["sessions"].append(r.get("identity", ""))

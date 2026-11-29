@@ -65,3 +65,34 @@ def test_cli_once_all_todos(hub_url, client, monkeypatch, capsys):
     assert "find me with --all-todos" not in capsys.readouterr().out
     assert cli.main(["dashboard", "--once", "--all-todos"]) == 0
     assert "find me with --all-todos" in capsys.readouterr().out
+
+
+def _two_projects():
+    return {"now": 0, "hub_ok": True, "todos": {
+        "github.com/me/a": {"active": True, "sessions": ["laptop/a/aaaaaa"],
+                            "todos": [{"id": "T2", "text": "two", "ts": 0}, {"id": "T1", "text": "one", "ts": 0}]},
+        "github.com/me/b": {"active": True, "sessions": [], "todos": [{"id": "T9", "text": "nine", "ts": 0}]}}}
+
+
+def test_projects_are_headings_with_a_count_and_a_blank_line_between():
+    lines = dashboard_view._todos(_two_projects(), show_all=False)
+    heads = [ln for ln in lines if isinstance(ln, dashboard_view.Heading)]
+    assert [h.split(" — ")[0].strip() for h in heads] == ["github.com/me/a (2)", "github.com/me/b (1)"]
+    second = lines.index(heads[1])
+    assert lines[second - 1] == "" and lines[1] is heads[0]  # a blank line between projects, none before the first
+
+
+def test_a_clipped_heading_stays_a_heading():
+    assert isinstance(dashboard_view._clip(dashboard_view.Heading("x" * 50), 10), dashboard_view.Heading)
+    assert not isinstance(dashboard_view._clip("x" * 50, 10), dashboard_view.Heading)
+
+
+def test_once_makes_headings_bold_only_in_a_terminal(monkeypatch):
+    from agent_coord import dashboard
+    snap = _two_projects()
+    snap.update(sessions=[], peers=[], messages=[], active=[], log=[], backend="sqlite", hub="h")
+    monkeypatch.setattr(dashboard, "_watch", lambda: type("W", (), {"tick": lambda self: snap})())
+    for tty, bold in ((True, True), (False, False)):
+        out = []
+        dashboard.once(out=out.append, tty=tty)
+        assert any(line.startswith("\x1b[1m") for line in out) is bold

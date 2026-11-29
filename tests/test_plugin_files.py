@@ -21,7 +21,7 @@ def load(rel):
 def test_manifest_and_marketplace():
     plugin = load(".claude-plugin/plugin.json")
     market = load(".claude-plugin/marketplace.json")
-    assert plugin["name"] == "agent-coord" and plugin["version"] == __version__ == "3.2.0"
+    assert plugin["name"] == "agent-coord" and plugin["version"] == __version__ == "3.3.0"
     assert market["name"] == "agent-coord"
     [entry] = market["plugins"]
     assert entry["name"] == "agent-coord" and entry["source"] == "./" and entry["version"] == __version__

@@ -266,13 +266,23 @@ which wakes it if idle), a machine (`desktop`) or `all`. `set-status` accepts `w
 
 ### Watching the hub: `dashboard`
 
-`agent-coord dashboard` is a live view of the hub in your terminal, refreshed every few seconds: the hub and
-each peer's last sync, every session with its status, task and last action, the alerts, the open todos, and the
-latest messages between sessions. `q` quits, the arrow keys and PgUp/PgDn scroll, `t` switches the todos between
-the projects in use and all projects, `r` refreshes now. It raises the same alerts as the supervisor below (a
-session lost, at its usage limit or waiting for a task too long; the hub unreachable), computed by the view
-itself, so it needs neither Telegram nor a running supervisor. `--once` prints a single snapshot (with
-`--all-todos`, the todos of every project).
+`agent-coord dashboard` is a live view of the hub in your terminal, refreshed every few seconds, in pages. Under
+a header with the hub and each peer's last sync:
+
+- **Overview** (where it starts): a summary only — sessions per status, active alerts, open todos and in how
+  many projects, recent messages, and the latest activity.
+- **1 Sessions**: every session with its status, task and age; ↑/↓ select, Enter shows one session's details
+  (status, task, last action, project and its open todos, folder, model, start time).
+- **2 Todos**: the projects with open todos and how many each has; Enter shows that project's todos. `t`
+  switches between the projects in use now and all projects.
+- **3 Alerts**: the active alerts and the recent ones.
+- **4 Messages**: the latest messages between sessions.
+
+`Esc` goes back to the overview from any page, `←` (or Backspace) from a detail page back to its list, `r`
+refreshes now and `q` quits. It raises the same alerts as the supervisor below (a session lost, at its usage
+limit or waiting for a task too long; the hub unreachable), computed by the view itself, so it needs neither
+Telegram nor a running supervisor. `--once` prints everything as a single page instead (with `--all-todos`, the
+todos of every project).
 
 Todos belong to a project, not to a session: every session working in the same repository shares one list, and
 `T40` is that project's T40. So the view groups them by project, each with the sessions working on it now and,
