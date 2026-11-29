@@ -74,7 +74,7 @@ def key_name(key, curses):
         return names[key]
     if 0 <= key < 256:
         ch = chr(key).lower()
-        return {"j": "down", "k": "up"}.get(ch, ch if ch in "01234qrt?" else None)
+        return {"j": "down", "k": "up"}.get(ch, ch if ch in "012345qrt?" else None)
     return None
 
 
@@ -108,6 +108,8 @@ def interactive(interval):
             heading |= curses.color_pair(1)
         styles = {dashboard_view.Heading: heading, dashboard_pages.Selected: curses.A_REVERSE,
                   "head": heading, "key": key, "tab_on": key, "tab": curses.A_DIM, "dim": curses.A_DIM, "plain": 0}
+        sys.stdout.write("\x1b[?2004l")  # no bracketed paste: a pasted token arrives as plain characters
+        sys.stdout.flush()
         snap, waited = watch.tick(), 0
         while True:
             h, w = scr.getmaxyx()
@@ -115,8 +117,12 @@ def interactive(interval):
             for y, line in enumerate(nav.view(snap, w - 1, h)[:h]):
                 draw(scr, y, line, w - 1, styles)
             scr.refresh()
+            if nav.pending():  # it now says "checking…": do the slow work, then draw again
+                nav.run_pending()
+                continue
             key = scr.getch()
-            action = nav.handle(key_name(key, curses), snap, h) if key != -1 else None
+            raw = chr(key) if 32 <= key < 127 else ""
+            action = nav.handle(key_name(key, curses), snap, h, raw) if key != -1 else None
             if action == "quit":
                 return
             waited = waited + 200 if key == -1 else waited

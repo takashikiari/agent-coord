@@ -7,21 +7,23 @@ messages, and help. 0 or Esc goes to the overview from any page; ← from a deta
 """
 from agent_coord import dashboard_chrome as chrome
 from agent_coord import dashboard_pages as pages
+from agent_coord.dashboard_setup import Setup
 
-ORDER = ("overview", "sessions", "todos", "alerts", "messages")
-PAGES = {"0": "overview", "1": "sessions", "2": "todos", "3": "alerts", "4": "messages"}
+ORDER = ("overview", "sessions", "todos", "alerts", "messages", "settings")
+PAGES = {"0": "overview", "1": "sessions", "2": "todos", "3": "alerts", "4": "messages", "5": "settings"}
 LISTS = ("overview", "sessions", "todos")
-EVERYWHERE = (("1-4", "key.pages"), ("?", "key.help"), ("r", "key.refresh"), ("q", "key.quit"))
+EVERYWHERE = (("1-5", "key.pages"), ("?", "key.help"), ("r", "key.refresh"), ("q", "key.quit"))
 
 
 class Nav:
-    def __init__(self):
+    def __init__(self, setup=None):
         self.page, self.detail, self.offset, self.show_all, self.back_to = "overview", None, 0, False, "overview"
         self.sel = {"overview": 0, "sessions": 0, "todos": 0}
+        self.setup = setup or Setup()
 
     def _items(self, snap):
         if self.page == "overview":
-            return list(ORDER[1:])
+            return list(ORDER[1:5])
         if self.page == "sessions":
             return [r.get("identity", "") for r in snap.get("sessions", [])]
         if self.page == "todos":
@@ -30,13 +32,29 @@ class Nav:
 
     def _go(self, page):
         self.page, self.detail, self.offset = page, None, 0
+        if page == "settings":
+            self.setup.refresh()
 
-    def handle(self, key, snap, height=40):
-        """Apply one key; returns "quit", "refresh" or None."""
+    def pending(self):
+        return self.page == "settings" and self.setup.pending is not None
+
+    def run_pending(self):
+        self.setup.run_pending()
+
+    def handle(self, key, snap, height=40, raw=""):
+        """Apply one key (raw: the typed character, for the token field); returns "quit", "refresh" or None."""
+        if self.page == "settings" and self.setup.wants_text():
+            self.setup.handle(key, raw)  # every key goes to the field, q and digits included; Esc cancels
+            return None
         if key == "q":
             return "quit"
         if key == "r":
+            if self.page == "settings":
+                self.setup.refresh()
             return "refresh"
+        if self.page == "settings" and (self.setup.active() or key in ("up", "down", "enter")):
+            self.setup.handle(key, raw)
+            return None
         if key == "?":
             if self.page == "help":
                 self._go(self.back_to)
@@ -83,6 +101,8 @@ class Nav:
     def body(self, snap):
         if self.page == "help":
             return chrome.help_lines()
+        if self.page == "settings":
+            return self.setup.lines()
         if self.page == "sessions":
             if self.detail is not None:
                 return pages.session_detail(snap, self.detail)
@@ -101,6 +121,8 @@ class Nav:
         """The keys usable on this page, most useful first; the global ones last."""
         if self.page == "help":
             return (("↑↓", "key.scroll"), ("?", "key.help_close"), ("Esc", "key.overview"), ("q", "key.quit"))
+        if self.page == "settings":
+            return self.setup.hints() + (() if self.setup.active() else EVERYWHERE)
         if self.detail is not None:
             here = (("↑↓", "key.scroll"), ("←", "key.back"), ("Esc", "key.overview"))
         elif self.page == "overview":
@@ -122,6 +144,8 @@ class Nav:
         tabs = chrome.tab_bar(tab_page, crumb)
         if len(tabs) > width:  # the › name only when it fits; the highlighted tab still says where you are
             tabs = chrome.tab_bar(tab_page)
+        if len(tabs) > width:
+            tabs = chrome.tab_bar(tab_page, compact=True)
         head = [chrome.top_line(snap, width), chrome.separator(width), tabs, chrome.separator(width)]
         foot = [chrome.separator(width)] + chrome.key_bar(self.hints(), width)
         body = self.body(snap)

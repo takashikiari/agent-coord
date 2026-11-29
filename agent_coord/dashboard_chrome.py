@@ -9,9 +9,9 @@ from agent_coord import chat
 from agent_coord.commands import humanize_age
 from agent_coord.i18n import t
 
-TABS = (("0", "overview"), ("1", "sessions"), ("2", "todos"), ("3", "alerts"), ("4", "messages"))
+TABS = (("0", "overview"), ("1", "sessions"), ("2", "todos"), ("3", "alerts"), ("4", "messages"), ("5", "settings"))
 TAB_TEXT = {"overview": "tab.overview", "sessions": "tab.sessions", "todos": "tab.todos", "alerts": "tab.alerts",
-            "messages": "tab.messages"}
+            "messages": "tab.messages", "settings": "tab.settings"}
 STATUS_TEXT = {"working": "st.working", "standby": "st.standby", "waiting-task": "st.waiting-task",
                "usage-limit": "st.usage-limit", "offline": "st.offline"}
 GAP = "   "
@@ -69,15 +69,16 @@ def top_line(snap, width):
     return styled([(left, "head" if snap.get("hub_ok") else "key"), (" " * pad, "plain"), (clock, "dim")])
 
 
-def tab_bar(page, crumb=""):
-    """Every page with its key; the current one highlighted; a detail page adds › its name."""
+def tab_bar(page, crumb="", compact=False):
+    """Every page with its key; the current one highlighted; a detail page adds › its name; compact: no "help"
+    word after the ? button (narrow windows)."""
     parts = [(" ", "plain")]
     for key, name in TABS:
         label = f" {key} {t(TAB_TEXT[name])} "
         parts += [(label, "tab_on" if name == page else "tab"), (" ", "plain")]
     if crumb:
         parts.append((f" › {chat._safe(crumb)}", "head"))
-    parts += [(GAP, "plain"), (" ? ", "key"), (" " + t("key.help"), "plain")]
+    parts += [(" " if compact else GAP, "plain"), (" ? ", "key")] + ([] if compact else [(" " + t("key.help"), "plain")])
     return styled(parts)
 
 

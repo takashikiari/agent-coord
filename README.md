@@ -280,8 +280,11 @@ second line in a narrow window rather than cut). `?` opens a page with every key
   switches between the projects in use now and all projects.
 - **3 Alerts**: the active alerts and the recent ones.
 - **4 Messages**: the latest messages between sessions.
+- **5 Settings**: the state of the alerts, and an assistant that sets them up for you (see
+  [Alerts on Telegram, step by step](#alerts-on-telegram-step-by-step)); also desktop notifications, and
+  stopping the alerts.
 
-`0` or `Esc` goes back to the overview from any page, `1`-`4` jump to a page, `Tab` / `Shift-Tab` to the next or
+`0` or `Esc` goes back to the overview from any page, `1`-`5` jump to a page, `Tab` / `Shift-Tab` to the next or
 previous one, `←` (or Backspace) from a detail page back to its list, `r` refreshes now and `q` quits. It raises the same alerts as the supervisor below (a session lost, at its usage
 limit or waiting for a task too long; the hub unreachable), computed by the view itself, so it needs neither
 Telegram nor a running supervisor. `--once` prints everything as a single page instead (with `--all-todos`, the
@@ -300,17 +303,51 @@ the command to run in a terminal of your own.
 ### Alerts in the background: `supervise`
 
 `supervise` is an optional watcher that sends alerts while no view is open. It is off unless
-`~/.config/agent-coord/supervisor.toml` exists. The Telegram token and chat id come from
-`AGENT_COORD_TELEGRAM_TOKEN` and `AGENT_COORD_ALERT_CHAT_ID`, or from the config:
+`~/.config/agent-coord/supervisor.toml` exists.
+
+#### Alerts on Telegram, step by step
+
+The easy way: open the dashboard, press `5` (Settings) and choose **Set up Telegram alerts**. It asks for the
+bot's token (shown masked), checks it with Telegram, asks you to press Start in your bot, finds your chat by
+itself, sends you a test message, saves everything and offers to start the supervisor in the background. `Esc`
+cancels at any step, and nothing is written until the end.
+
+By hand, the same steps:
+
+1. In Telegram, write `/newbot` to **@BotFather** and follow its steps; it gives you a token like
+   `1234567:AAF…`. Keep it private.
+2. Open your new bot in Telegram and press **Start** (a bot can't write to you before that).
+3. Find your chat id: `curl -s "https://api.telegram.org/bot<TOKEN>/getUpdates"` and look for
+   `"chat":{"id":…}`.
+4. Put the token in a private file, not in `supervisor.toml`:
+   ```bash
+   printf 'TELEGRAM_BOT_TOKEN=<TOKEN>\n' > ~/.config/agent-coord/telegram.env
+   chmod 600 ~/.config/agent-coord/telegram.env
+   ```
+5. In `~/.config/agent-coord/supervisor.toml`:
+   ```toml
+   alert_chat_id = "<chat id>"
+   bot_dir = "~/.config/agent-coord"
+   token_file = "telegram.env"
+   ```
+6. Try it once: `agent-coord supervise --once` (Telegram says the supervisor started), then run it in the
+   background with `agent-coord service install --supervisor`.
+
+The background service doesn't see the variables of your shell, which is why the token goes in a file. The
+variables `AGENT_COORD_TELEGRAM_TOKEN` and `AGENT_COORD_ALERT_CHAT_ID` still override the files when set, e.g.
+for a one-off run.
+
+#### Other ways to alert
 
 Without Telegram, `alerts_via = "desktop"` shows each alert as a desktop notification instead (`notify-send` on
-Linux, from `libnotify-bin` on Debian/Ubuntu; the notification center on macOS), and needs no token:
+Linux, from `libnotify-bin` on Debian/Ubuntu; the notification center on macOS), and needs no token (the
+Settings page sets this up too):
 
 ```toml
 alerts_via = "desktop"
 ```
 
-With Telegram:
+Every Telegram key, including reusing the files of a bot you already run:
 
 ```toml
 interval_seconds = 60
