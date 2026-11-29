@@ -1,0 +1,79 @@
+"""Render one dashboard snapshot (dashboard_data.Watch.tick) as text lines for a terminal of a given width."""
+import time
+
+from agent_coord import chat
+from agent_coord.commands import humanize_age
+from agent_coord.i18n import t
+
+STATUS_MARK = {"working": "●", "standby": "○", "waiting-task": "◐", "usage-limit": "⏸", "offline": "✕"}
+COND = {"lost": "cond.lost", "usage": "cond.usage", "waiting": "cond.waiting", "down": "cond.hub_down"}
+
+
+def _clip(line, width):
+    return line if len(line) <= width else line[: max(0, width - 1)] + "…"
+
+
+def _hhmm(epoch):
+    try:
+        return time.strftime("%H:%M:%S", time.localtime(float(epoch)))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return "--:--:--"
+
+
+def _header(snap):
+    state = t("dash.hub_ok") if snap.get("hub_ok") else t("dash.hub_down", error=chat._safe(snap.get("error", "")))
+    lines = [t("dash.title", when=_hhmm(snap.get("now")), backend=snap.get("backend", ""),
+               hub=snap.get("hub", ""), state=state)]
+    now = snap.get("now") or 0
+    for p in snap.get("peers", []):
+        name = p["peer"] if not p["host"] or p["host"] == p["peer"] else f"{p['peer']} ({p['host']})"
+        if p["last_ok"] is None:
+            line = t("dash.peer_never", name=name)
+        else:
+            line = t("dash.peer", name=name, age=humanize_age(max(0.0, now - p["last_ok"])), skew=p["skew"] or 0)
+        if p["error"] and (p["error_at"] or 0) > (p["last_ok"] or 0):
+            line += "  " + t("dash.peer_error", error=chat._safe(p["error"]))
+        lines.append(line)
+    return lines
+
+
+def _sessions(snap):
+    rows = snap.get("sessions", [])
+    lines = [t("dash.sessions", n=len(rows))]
+    for r in rows:
+        status = r.get("effective_status", "offline")
+        task = chat._safe(r.get("task") or "-")
+        action = chat._safe(r.get("last_action") or "")
+        line = f"  {STATUS_MARK.get(status, '?')} {chat._safe(r.get('identity'))}  {status}"
+        if r.get("effective_reason"):
+            line += f" ({chat._safe(r['effective_reason'])})"
+        line += f"  · {humanize_age(r.get('age') or 0)}  · {task}"
+        if action:
+            line += f"  · {action}"
+        lines.append(line)
+    return lines
+
+
+def _alerts(snap):
+    active = snap.get("active", [])
+    lines = [t("dash.alerts", n=len(active))]
+    lines += [f"  ⚠ {chat._safe(who)}: {t(COND.get(cond, 'cond.other'), cond=cond)}" for who, cond in active]
+    lines += [f"  {_hhmm(when)} {chat._safe(text)}" for when, text in snap.get("log", [])]
+    return lines
+
+
+def _messages(snap):
+    msgs = snap.get("messages", [])
+    return [t("dash.messages", n=len(msgs))] + ["  " + chat.format_msg(m) for m in msgs]
+
+
+def render(snap, width=100, height=40, offset=0):
+    """All lines of the view, clipped to `width`; the body scrolls by `offset` under a fixed header and footer."""
+    width = max(20, width)
+    head = _header(snap) + [""]
+    body = _sessions(snap) + [""] + _alerts(snap) + [""] + _messages(snap)
+    foot = ["", t("dash.keys")]
+    room = max(1, height - len(head) - len(foot))
+    offset = max(0, min(offset, max(0, len(body) - room)))
+    lines = head + body[offset:offset + room] + foot
+    return [_clip(line, width) for line in lines]

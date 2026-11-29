@@ -1,0 +1,9 @@
+{
+  "name": "agent-coord",
+  "description": "Coordination between Claude Code sessions, on one machine or several of your own: identity, status, messages between sessions, a shared project journal, and a local hub synced over SSH",
+  "version": "3.1.0",
+  "author": {"name": "takashikiari"},
+  "repository": "https://github.com/takashikiari/agent-coord",
+  "license": "MIT",
+  "keywords": ["coordination", "multi-agent", "sessions", "sqlite", "ssh"]
+}

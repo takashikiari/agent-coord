@@ -1,0 +1,13 @@
+{
+  "name": "agent-coord",
+  "description": "Marketplace for the agent-coord plugin",
+  "owner": {"name": "takashikiari"},
+  "plugins": [
+    {
+      "name": "agent-coord",
+      "description": "Coordination between Claude Code sessions through the agent-coord hub",
+      "version": "3.1.0",
+      "source": "./"
+    }
+  ]
+}

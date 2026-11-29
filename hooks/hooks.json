@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" SessionStart", "timeout": 10}]}
+    ],
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" UserPromptSubmit", "timeout": 5}]}
+    ],
+    "PostToolUse": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" PostToolUse", "timeout": 5}]}
+    ],
+    "Stop": [
+      {"hooks": [
+        {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" Stop", "timeout": 5},
+        {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" Waiter", "asyncRewake": true, "timeout": 604800}
+      ]}
+    ],
+    "Notification": [
+      {"matcher": "idle_prompt|quota_auto_resume_fired|quota_auto_resume_stale|quota_auto_resume_disabled",
+       "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" Notification", "timeout": 5}]}
+    ],
+    "StopFailure": [
+      {"matcher": "rate_limit",
+       "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" StopFailure", "timeout": 5}]}
+    ],
+    "SessionEnd": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ac_hook.py\" SessionEnd", "async": true}]}
+    ]
+  }
+}
