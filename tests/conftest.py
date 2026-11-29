@@ -1,3 +1,4 @@
+import shutil
 import socket
 import subprocess
 import time
@@ -29,6 +30,9 @@ def pytest_generate_tests(metafunc):
 
 @pytest.fixture(scope="session")
 def redis_server(tmp_path_factory):
+    """A throwaway redis-server for the Redis backend; its tests are skipped when redis-server isn't installed."""
+    if shutil.which("redis-server") is None:
+        pytest.skip("redis-server is not installed: the Redis-backend tests are skipped (SQLite ones still run)")
     port = free_port()
     workdir = tmp_path_factory.mktemp("redis")
     proc = subprocess.Popen(

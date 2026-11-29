@@ -1,7 +1,8 @@
 # agent-coord
 
 Lets your Claude Code sessions see and talk to each other, on one machine or across several of your own
-machines. Each session gets an identity (`machine/project/session`), reports what it is working on, and can
+machines. Useful when you run several sessions in parallel and want them to coordinate without copy-pasting
+between terminals. Each session gets an identity (`machine/project/session`), reports what it is working on, and can
 send and receive addressed messages. Every project also gets a shared journal (stage, open points, decisions,
 commits) that new sessions read when they start.
 
@@ -170,9 +171,16 @@ lang = "en"
 #                 "-o", "ServerAliveCountMax=3", "{peer}", "agent-coord", "sync-serve"]
 ```
 
+The hub is always a local SQLite file, one per machine; that is what sync works with. A `redis://host:port/db`
+URL is accepted only for the layout of earlier versions, where every machine pointed at the same Redis server
+and there was nothing to sync: it keeps such a hub readable during a migration, and it is the source of
+`export`/`import` below. `sync`, `sync-serve` and `service install` refuse a `redis://` hub on purpose. For a new
+setup, leave `url` at its default.
+
 Environment variables override it:
 
-- `AGENT_COORD_URL`: the hub (`sqlite:///path` or `redis://host:port/db`)
+- `AGENT_COORD_URL`: the hub (`sqlite:///path`; `redis://host:port/db` only for an older shared Redis hub, as
+  above)
 - `AGENT_COORD_LANG`: `en` or `ro`
 - `AGENT_COORD_CACHE`: local cache and hook log directory (default `~/.cache/agent-coord`)
 - `AGENT_COORD_HOST`: this machine's name in identities (default: the host name)
@@ -320,12 +328,16 @@ Exit codes: `0` success, `1` usage or data error, `3` hub (or peer) unreachable.
 
 ## Development
 
+The code uses only the Python standard library; the tests need `pytest` too (`pip install pytest`, or your
+distribution's `python3-pytest`):
+
 ```bash
 python3 -m pytest -q
 ```
 
-The tests use temporary hub files and start their own throwaway `redis-server` (for the Redis backend) on a
-free port; they never touch a real hub or your configuration.
+The tests use temporary hub files and never touch a real hub or your configuration. The ones for the Redis
+backend start their own throwaway `redis-server` on a free port; without `redis-server` installed they are
+skipped and the SQLite ones still run. `ruff check` is used for linting.
 
 ## License
 
